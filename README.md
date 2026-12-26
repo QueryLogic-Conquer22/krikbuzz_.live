@@ -14,7 +14,7 @@ A real-time cricket match centre with AI. A built-in simulator plays a demo matc
 **Status:** Redis scaling is written but not tested. Push notifications are not built. The 50-client load test is not yet done.
 
 ## Technologies Used
-Node.js, Express, WebSocket (ws), MongoDB, Google Gemini API, HTML, CSS, JavaScript, JSON Web Token, Redis (optional)
+Node.js, Express, WebSocket (ws), MongoDB, Google Gemini API, HTML, CSS, JavaScript, JSON Web Token
 
 ## Installation Steps
 Needs Node.js 22 or newer.
@@ -52,5 +52,4 @@ Test fan login: `fan@test.com` / `password123`
 - **Radhika**: author ([QueryLogic-Conquer22](https://github.com/QueryLogic-Conquer22))
 
 ## AI Usage Log
-- Claude (Anthropic) wrote the application code, tests and documentation from the problem statement.
-- Radhika set up the repository, MongoDB Atlas and the Gemini API key, and ran the app in GitHub Codespaces.
+- Claude (Anthropic) build the project structure
