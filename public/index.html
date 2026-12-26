@@ -1,0 +1,73 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b3d2e"><link rel="manifest" href="/manifest.json"><title>Krikbuzz Live</title>
+<style>
+:root{--bg:#f3f5ef;--card:#fff;--ink:#14231c;--dim:#5d6b63;--line:#dfe5dc;--green:#0b3d2e;--lime:#c8f04a;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0c1210;--card:#151e1a;--ink:#eef4ef;--dim:#9aaba1;--line:#273530}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;padding-bottom:20px}
+.wrap{max-width:620px;margin:auto;padding:0 12px}header{position:sticky;top:0;z-index:2;background:var(--green);color:#fff;padding:12px 0;border-radius:0 0 20px 20px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px}#score{font-size:46px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.pill{background:#ffffff22;border-radius:99px;padding:2px 10px;font-size:12px}#over{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;min-height:32px}
+.ball{min-width:32px;height:32px;border-radius:99px;display:grid;place-items:center;background:#ffffff22;color:#fff;font-weight:700;font-size:13px;flex:none}
+.r4{background:#2563eb}.r6{background:var(--lime);color:#14231c}.W{background:#dc2626}
+nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:12px 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px}
+button,input{font:inherit;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:11px 12px}button{cursor:pointer}
+nav button{border:0}nav button[aria-selected=true],.go{background:var(--green);color:#fff;font-weight:600}:focus-visible{outline:3px solid var(--lime)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0}h2{font-size:16px;margin:0 0 8px}
+ul{list-style:none;margin:0;padding:0}li{padding:9px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:flex-start}
+#feed .ball{background:var(--line);color:var(--ink)}#feed .r4{background:#2563eb;color:#fff}#feed .r6{background:var(--lime);color:#14231c}#feed .W{background:#dc2626;color:#fff}
+small,.dim{color:var(--dim)}form{display:flex;gap:6px;flex-wrap:wrap}form input{flex:1;min-width:130px}
+.buckets{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.buckets button{font-size:20px;font-weight:700;padding:18px 0}
+#chat{max-height:45vh;overflow:auto}#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;max-width:90%;z-index:3}#toast:empty{display:none}
+</style></head><body>
+<header><div class="wrap"><div class="row"><b>🏏 Krikbuzz Live</b><span id="status" class="pill" role="status">Connecting…</span></div>
+<div>Mumbai Strikers v Delhi Chargers</div><div class="row"><div id="score" aria-live="polite">–/–</div><div id="meta">Loading score…</div></div><div id="over" aria-label="This over"></div></div></header>
+<main class="wrap">
+<nav role="tablist"><button role="tab" data-t="live" aria-selected="true">Live</button><button role="tab" data-t="predict">Predict</button><button role="tab" data-t="chat">Chat</button><button role="tab" data-t="ask">Ask</button></nav>
+<section id="account" class="card" hidden><h2>Join the match</h2><form id="auth"><input id="name" placeholder="Name (for sign up)" aria-label="Name" autocomplete="name"><input id="email" type="email" placeholder="Email" aria-label="Email" autocomplete="email" required><input id="pw" type="password" placeholder="Password (8+)" aria-label="Password" autocomplete="current-password" required><button class="go" value="signup">Sign up</button><button value="login">Log in</button></form></section>
+<div data-p="live"><div id="summary" class="card" hidden></div><div class="card"><h2>Ball by ball</h2><ul id="feed"><li class="dim">Waiting for the next ball…</li></ul></div></div>
+<div data-p="predict" hidden><div class="card"><h2 id="open">Next over</h2><p class="dim">How many runs? Exact bucket 10 points, one bucket away 3.</p><div class="buckets"><button>0-5</button><button>6-10</button><button>11+</button></div></div><div class="card"><h2>Leaderboard</h2><ul id="board"><li class="dim">No predictions yet. Be the first.</li></ul></div></div>
+<div data-p="chat" hidden><div class="card"><h2>Fan chat</h2><ul id="chat" aria-live="polite"><li class="dim">Say something about the match.</li></ul><form id="send"><input id="text" maxlength="200" placeholder="Message" aria-label="Message" required><button class="go">Send</button></form></div></div>
+<div data-p="ask" hidden><div class="card"><h2>Ask the match</h2><p class="dim">Answers come only from this match's data.</p><form id="ask"><input id="q" placeholder="Who is the top scorer?" aria-label="Question" required><button type="button" id="mic" aria-label="Speak your question" hidden>🎤</button><button class="go">Ask</button></form><p id="answer" aria-live="polite"></p></div></div>
+<p><button id="logout" hidden>Log out</button></p></main><div id="toast" role="alert"></div>
+<script>
+const $=id=>document.getElementById(id),all=s=>document.querySelectorAll(s);
+let token=localStorage.getItem("kb")||"",seq=0,open={},timer;
+const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
+const toast=t=>{$("toast").textContent=t;clearTimeout(timer);timer=setTimeout(()=>$("toast").textContent="",3500)};
+const api=async(path,body)=>{const r=await fetch("/api"+path,body&&{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},body:JSON.stringify(body)});
+  const j=await r.json();if(r.status===401&&token){setToken("")}if(!r.ok)throw Error(j.error);return j};
+const run=f=>async e=>{e.preventDefault();try{await f(e)}catch(x){toast(x.message)}};
+let tab="live";
+function view(t){tab=t;all("[data-t]").forEach(b=>b.setAttribute("aria-selected",b.dataset.t===t));all("[data-p]").forEach(p=>p.hidden=p.dataset.p!==t);$("account").hidden=!!token||t==="live"}
+function setToken(t){token=t;localStorage.setItem("kb",t);$("logout").hidden=!t;view(tab)}
+all("[data-t]").forEach(b=>b.onclick=()=>view(b.dataset.t));
+const list=(id,li,max=60)=>{const u=$(id);if(u.firstChild?.className==="dim")u.textContent="";u.prepend(li);while(u.children.length>max)u.lastChild.remove()};
+const chip=d=>el("span",d.wicket?"W":d.extra?(d.extra==="wide"?"Wd":"Nb"):d.runs,"ball "+(d.wicket?"W":d.runs===4?"r4":d.runs===6?"r6":""));
+function score(s,i){$("score").textContent=`${s.runs}/${s.wickets}`;$("meta").textContent=`${s.overs} ov · Inn ${i} · RR ${s.runRate}`+(s.target?` · Target ${s.target}`:"")}
+let curOver="";
+function ball(d){seq=d.seq;score(d.score,d.innings);localStorage.setItem("kbs",JSON.stringify([d.score,d.innings]));
+  const k=`${d.game}.${d.innings}.${d.over}`;if(k!==curOver){curOver=k;$("over").textContent=""}$("over").append(chip(d));
+  const li=el("li","");li.id="b"+d.seq;const body=el("div","");body.append(el("b",`Over ${d.over} · ${d.bowler} to ${d.batter}`),el("br",""),el("small",d.text||""));li.append(chip(d),body);list("feed",li)}
+function summary(s){if(!s)return;const b=$("summary");b.hidden=false;b.textContent="";b.append(el("h2",s.headline));s.highlights.forEach(h=>b.append(el("div","• "+h)))}
+async function refresh(){const m=(await api("/matches")).matches[0];open=m.open;$("open").textContent=`Innings ${open.innings}, over ${open.over}`;
+  const rows=(await api("/matches/demo/leaderboard")).leaderboard;if(rows.length){$("board").textContent="";rows.forEach((r,i)=>{const li=el("li","","row");li.append(el("span",`${i+1}. ${r.name}`),el("b",r.points+" pts"));$("board").append(li)})}return m}
+function connect(){const ws=new WebSocket(`${location.protocol==="https:"?"wss":"ws"}://${location.host}/ws?matchId=demo&since=${seq}`);
+  ws.onopen=()=>$("status").textContent="● Live";
+  ws.onclose=()=>{$("status").textContent="Reconnecting…";setTimeout(connect,1500)};
+  ws.onmessage=e=>{const d=JSON.parse(e.data);
+    if(d.type==="ball"){ball(d);refresh().catch(()=>{})}
+    else if(d.type==="commentary"){const s=$("b"+d.seq)?.querySelector("small");if(s)s.textContent=d.text}
+    else if(d.type==="summary")summary(d);
+    else if(d.type==="chat"){const li=el("li","");li.append(el("b",d.name),el("span",d.text));list("chat",li)}}}
+$("auth").onsubmit=run(async e=>{const j=await api("/auth/"+(e.submitter?.value||"login"),{name:$("name").value,email:$("email").value,password:$("pw").value});setToken(j.token);toast("Welcome, "+j.user.name)});
+const need=()=>{if(!token){$("account").hidden=false;$("email").focus();throw Error("Log in or sign up first")}};
+all(".buckets button").forEach(b=>b.onclick=run(async()=>{need();await api("/matches/demo/predictions",{innings:open.innings,over:open.over,bucket:b.textContent});toast(`Saved: ${b.textContent} for over ${open.over}`)}));
+$("send").onsubmit=run(async()=>{need();await api("/matches/demo/chat",{text:$("text").value});$("text").value=""});
+$("ask").onsubmit=run(async()=>{need();$("answer").textContent="Thinking…";try{$("answer").textContent=(await api("/matches/demo/ask",{question:$("q").value})).answer}catch(x){$("answer").textContent="";throw x}});
+$("logout").onclick=()=>setToken("");
+const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(Speech){$("mic").hidden=false;$("mic").onclick=()=>{const r=new Speech();r.lang="en-IN";r.onresult=e=>{$("q").value=e.results[0][0].transcript;$("ask").requestSubmit()};r.onerror=()=>toast("Could not hear you");r.start()}}
+navigator.serviceWorker?.register("/sw.js");
+const saved=localStorage.getItem("kbs");if(saved)score(...JSON.parse(saved));
+setToken(token);
+(async()=>{try{const m=await refresh();seq=Math.max((m.seq||0)-20,0);summary((await api("/matches/demo/summary")).summary)}catch{toast("Offline: showing the last saved score")}connect()})();
+</script></body></html>
